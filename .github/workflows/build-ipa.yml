@@ -10,19 +10,30 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 320
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - name: Clonar repo
         uses: actions/checkout@v4
 
       - name: Seleccionar el Xcode mas nuevo
         run: |
-          ls -d /Applications/Xcode*.app
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then
+            echo "No se encontró Xcode_27*.app ni Xcode_26*.app, usando Xcode por defecto"
+            xcodebuild -version
+            exit 0
+          fi
           echo "Usando: $XC"
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+
+      - name: Preparar project.local.yml si no existe
+        run: |
+          if [ ! -f project.local.yml ] && [ -f project.local.yml.example ]; then
+            cp project.local.yml.example project.local.yml
+          fi
 
       - name: Instalar XcodeGen
         run: brew install xcodegen
@@ -45,7 +56,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             -skipMacroValidation -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-Onone CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-Onone CODE_SIGNING_REQUIRED=NO CODE_SIGNIDENTITY="" \
             2>&1 | tee build.log
 
       - name: Mostrar errores
@@ -56,6 +67,10 @@ jobs:
       - name: Empaquetar .ipa
         run: |
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          if [ -z "$APP" ]; then
+            echo "Error: no se encontró ningún .app en build/Build/Products/Release-iphoneos"
+            exit 1
+          fi
           echo "App encontrada: $APP"
           mkdir -p Payload
           cp -R "$APP" Payload/
