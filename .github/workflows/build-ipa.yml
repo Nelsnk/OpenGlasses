@@ -16,7 +16,7 @@ jobs:
       - name: Clonar repo
         uses: actions/checkout@v4
 
-      - name: Seleccionar el Xcode más nuevo
+      - name: Seleccionar el Xcode mas nuevo
         run: |
           ls -d /Applications/Xcode*.app
           XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
@@ -50,7 +50,8 @@ jobs:
 
       - name: Mostrar errores
         if: always()
-        run: grep -nE ": error:" build.log | head -30 || true
+        run: |
+          grep -nE ": error:" build.log | head -30 || true
 
       - name: Empaquetar .ipa
         run: |
@@ -60,13 +61,13 @@ jobs:
           cp -R "$APP" Payload/
           zip -qr OpenGlasses-unsigned.ipa Payload
 
-      - name: Subir .ipa
+      - name: Subir ipa
         uses: actions/upload-artifact@v4
         with:
           name: OpenGlasses-ipa
           path: OpenGlasses-unsigned.ipa
 
-      - name: Subir log (siempre)
+      - name: Subir log siempre
         if: always()
         uses: actions/upload-artifact@v4
         with:
